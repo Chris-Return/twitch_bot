@@ -47,7 +47,7 @@ class GeminiManager:
         """
         Tente d'envoyer un message jusqu'à 5 fois avec un délai croissant.
         """
-        max_retries = 5
+        max_retries = 15
         base_delay = 1  # Attente de départ en secondes
         
         phrases_secours = [
