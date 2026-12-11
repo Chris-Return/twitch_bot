@@ -4,7 +4,11 @@ import io
 import random
 from dotenv import load_dotenv
 from google import genai
+from google.genai import errors as genai_errors
 import time
+
+# 400 requête invalide, 401/403 clé refusée, 402 crédits épuisés, 404 modèle introuvable
+NON_RETRYABLE_CODES = {400, 401, 402, 403, 404}
 
 class GeminiManager:
     def __init__(self, preprompt_filename="preprompt.md"):
@@ -18,7 +22,7 @@ class GeminiManager:
             raise ValueError("Erreur : La clé API 'GEMINI_API_KEY' est manquante.")
 
         self.client = genai.Client(api_key=self.api_key)
-        self.model_id = "gemini-2.5-flash"
+        self.model_id = "gemini-3.1-flash-lite"
         
         current_dir = os.path.dirname(__file__)
         self.preprompt_path = os.path.join(current_dir, preprompt_filename)
@@ -45,7 +49,8 @@ class GeminiManager:
 
     def envoyer_message(self, message_utilisateur, fallback=True):
         """
-        Tente d'envoyer un message jusqu'à 5 fois avec un délai croissant.
+        Tente d'envoyer un message jusqu'à 15 fois avec un délai croissant.
+        Les erreurs définitives (clé invalide, crédits épuisés, modèle introuvable...) ne sont pas retentées.
         """
         max_retries = 15
         base_delay = 1  # Attente de départ en secondes
@@ -68,6 +73,12 @@ class GeminiManager:
                 delay = min(base_delay * (2 ** attempt), 10)
                 
                 print(f"DEBUG - Essai {attempt + 1}/{max_retries} échoué : {e}", flush=True)
+
+                # Erreur définitive : inutile d'attendre, réessayer ne changera rien
+                code = getattr(e, "code", None)
+                if isinstance(e, genai_errors.APIError) and code in NON_RETRYABLE_CODES:
+                    print(f"Erreur API définitive ({code}), abandon sans réessayer.", flush=True)
+                    return random.choice(phrases_secours) if fallback else None
                 
                 if attempt < max_retries - 1:
                     time.sleep(delay)
