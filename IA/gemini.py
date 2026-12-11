@@ -4,6 +4,7 @@ import io
 import random
 from dotenv import load_dotenv
 from google import genai
+from google.genai import types
 from google.genai import errors as genai_errors
 import time
 
@@ -44,6 +45,8 @@ class GeminiManager:
             config={
                 "system_instruction": self._charger_preprompt(),
                 "temperature": 0.8,
+                # Recherche Google activée : le modèle décide seul quand l'utiliser
+                "tools": [types.Tool(google_search=types.GoogleSearch())],
             }
         )
 
